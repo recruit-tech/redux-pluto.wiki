@@ -219,3 +219,5 @@ $ yarn run test
 ```
 Tests:        75 passed, 75 total
 ```
+
+[このSTEPのソースコード](https://github.com/hiro-ueda/redux-pluto/commit/c30408e43feaf97aee7a1097d4635ade1aba548f)
