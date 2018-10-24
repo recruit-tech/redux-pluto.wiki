@@ -15,7 +15,7 @@ Service のテストでは、API 呼び出しが想定通りに行われてい�
 +import configs from "../../configs";
 +import Hello from "../Hello";
 +
-+// モックの値が入っている agreed の json5ファイルをrequireする
++// モックの値が入っている agreed の ファイルをrequireする
 +const getComments = require("../../../../spec/agreed/hello/getComments.js");
 +
 +test("Hello: read success", () => {
