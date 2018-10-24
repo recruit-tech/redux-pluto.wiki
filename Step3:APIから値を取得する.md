@@ -53,7 +53,7 @@ api の設定はこれだけです。
 ## APIの動作確認
 ターミナルに以下のコマンドを入力し、正しく設定できているか確認してみましょう
 ```
-$yarn run start:dev:agreed // agreed-server の起動
+$npm run start:dev:agreed // agreed-server の起動
 $curl http://localhost:3010/hello
 ```
 ターミナル上に 

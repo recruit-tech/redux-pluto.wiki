@@ -120,7 +120,7 @@ export default function getRoutes(store) {
 新規ページ作成に必要な手順はこれだけです、ここまできたら実際に動かして確認してみましょう。  
 コンソール上でredux-plutoディレクトリに移動し以下を入力しましょう。
 ```shell  
-$ yarn start
+$ npm start
 ```  
 ![](https://github.com/hiro-ueda/redux-pluto/wiki/images/step1_hello.png)  
     

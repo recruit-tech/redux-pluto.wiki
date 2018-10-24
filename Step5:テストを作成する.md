@@ -212,7 +212,7 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 # テストを実行する
 コンソールで以下のコマンドを実行し、再度テストを走らせてみましょう。
 ```
-$ yarn run test
+$ npm run test
 ```
 
 以下のようにテストが　success すれば成功です！
