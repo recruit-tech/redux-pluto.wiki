@@ -109,7 +109,7 @@ export default function getRoutes(store) {
       <Route component={DefaultLayout}> // templates/DefaultLayout  
         <Route components={{ header: Header, main: Main, footer: Footer }}> // 上の DefaultLayout の props  
         ~~~  
-+          <Route path="/hello" component={Hello} />  // /hello で Hello が表示されるように追加  
++          <Route path="hello" component={Hello} />  // /hello で Hello が表示されるように追加  
         ~~~  
       </Route>  
     </Route>  
