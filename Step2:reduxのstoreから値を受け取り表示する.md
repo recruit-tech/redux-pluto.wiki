@@ -170,7 +170,7 @@ Store の内容を画面に表示するには、React コンポーネントの�
 >* Stateの抽象化と操作
 >* Propsの操作
 
-##動作確認
+## 動作確認
 [http://localhost:3000/hello](http://localhost:3000/hello)を開くと、  
 Hello!の下に「hide」ボタンが追加されているのが確認できます。
 ![](https://github.com/hiro-ueda/redux-pluto/wiki/images/step2_visible_hello.png)  
