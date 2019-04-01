@@ -21,10 +21,10 @@ redux-pluto ではサンプルtemplatesがすでに用意されているのた�
 organisms の利用箇所を設定している templates/DefaultLayout のコードを見てみると以下のように header, footer, main を props として受け取って表示する構造になっています。  
 今回作っていくコンポーネントはこの中で header と footer に挟まれた main の部分として利用されます。  
  
-**src/shared/components/templates/DefaultLayout.js**
-``` javascript
+**src/shared/components/templates/DefaultLayout.tsx**
+``` ts
 ~~~  
-export default pure((props: Props) => {
+export default function DefaultLayout(props: Props) {
   const { header, main, footer } = props;
 
   return (
@@ -40,7 +40,7 @@ export default pure((props: Props) => {
       </IndicatorContainer>
     </Root>
   );
-});
+}
 ~~~  
 ```
 
@@ -56,10 +56,10 @@ atoms（原子）や molecules（分子）は基本的に単体で画面表示�
   
 src/shared/components/organisms 配下に Hello フォルダを作り以下の index.js を作成します。  
 
-**src/shared/components/organisms/Hello/index.js**
+**src/shared/components/organisms/Hello/index.tsx**
 ```diff
 +import React from "react";
-+ export default function Hello(props) {
++export default function Hello() {
 +  return <div>Hello!</div>;
 +}
 ``` 
@@ -71,14 +71,14 @@ redux-plutoで構築されるWebアプリケーションはSPA（Single Page App
 ここでいう「ルーティング」とは、リクエストされたURLに応じて表示されているDOMをJavaScriptで書き換え、ページ遷移を擬似的に再現することを指します。  
   
 ルーティングの設定はredux-pluto/src/shared/routesを編集して行います。  
-まずは先ほど作成したComponentを main.js にimportしましょう。  
+まずは先ほど作成したComponentを main.tsx にimportしましょう。  
   
-**src/shared/routes/main.js**
+**src/shared/routes/main.tsx**
 ```diff
-+ export { default as Hello } from '../components/organisms/Hello';  
++ export { default as Hello } from "../components/organisms/Hello";  
 ```  
 
-次にroutes/index.jsに /hello を叩くと Hello.js を表示できるようにルートを追加します。  
+次にroutes/index.tsxに /hello を叩くと Hello を表示できるようにルートを追加します。  
   
 redux-plutoではルーティングにreact-routerを利用しています。  
   
@@ -89,7 +89,7 @@ redux-plutoではルーティングにreact-routerを利用しています。
 先ほど確認したDefaultLayout の props.main にあたる Main コンポーネントは自身の children を描画するだけのコンポーネントなので、  
 Mainコンポーネント配下にネストする形で Hello コンポーネントを追加すれば templates/DefaultLayout の main の中で描画されます。  
   
-**src/shared/routes/index.js**  
+**src/shared/routes/index.tsx**  
 ```diff
 import {  
   App,  
@@ -100,10 +100,13 @@ import {
   Main,  
   NotFound,  
   DefaultLayout,  
-+  Hello, // 作成した Component をimportする。  
++ Hello, // 作成した Component をimportする。  
 } from './main';  
 ~~~  
-export default function getRoutes(store) {  
+export default function getRoutes(store: any) {
+  const $Route: any = Route; // avoid type check
+  const $IndexRoute: any = IndexRoute; // avoid type check
+
   return (  
     <Route path="/" component={App}>  
       <Route component={DefaultLayout}> // templates/DefaultLayout  
@@ -114,7 +117,8 @@ export default function getRoutes(store) {
       </Route>  
     </Route>  
   </Route>  
-);  
+  );
+~~~  
 ```
 ## 動作確認  
 新規ページ作成に必要な手順はこれだけです、ここまできたら実際に動かして確認してみましょう。  
