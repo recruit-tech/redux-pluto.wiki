@@ -193,8 +193,8 @@ Hello！ の表示が消え、ボタンのラベルが「show」に変化すれ�
 このままでも問題なく動きますが、  
 画面表示のロジックと、データ受け渡し用のロジックが１つのファイルに混在している状態は好ましくないため、それぞれを別のコンポーネントとして分けて作成します。
 
-まずは 先ほどの index.js から画面表示部分だけ切り出した component Hello.js を作成しましょう
-**src/shared/components/organisms/Hello/Hello.js**
+まずは 先ほどの index.js から画面表示部分だけ切り出した component Hello.tsx を作成しましょう
+**src/shared/components/organisms/Hello/Hello.tsx**
 ```diff
 +import React from "react";
 +
