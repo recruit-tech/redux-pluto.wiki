@@ -23,49 +23,60 @@ redux-pluto ではその state を [Redux](http://redux.js.org/) によって管
 ### redux module を作成する  
 STEP1で作成したコンポーネントで使うための state を管理する module を作成します。  
 ここではコンポーネント内の文言の表示・非表示の状態を管理する state と、それを切り替える reducer を作成していきます。  
-/shared/redux/modules 配下に以下の hello.js を追加しましょう。
+/shared/redux/modules 配下に以下の hello.ts を追加しましょう。
 
-**shared/redux/modules/hello.js**
+**shared/redux/modules/hello.ts**
 ```diff
-+/* @flow */
-+import { createAction, handleActions } from "redux-actions";
-+
-+ /**
++/**
 + * Action types
 + */
-+const HELLO = "redux-pluto/hello";
-+const HELLO_CHANGE_VISIBILITY = `${HELLO}/visibility/change`; // 表示・非表示を切り替える Action の type
++const HELLO_CHANGE_VISIBILITY = "redux-pluto/hello/visibility/change"; // 表示・非表示を切り替える Action の type
 +
-+ /**
-+ * Action creators
-+ */
-+export const changeVisibility = createAction(HELLO_CHANGE_VISIBILITY); // 表示・非表示を切り替える Action の  ActionCreator
-+ 
-+ /**
-+ * Initial state
-+ */
-+ // module 内で管理する state の型
-+ export type State = {
-+  isVisible: boolean,
++type ChangeVisibility = {
++  type: typeof HELLO_CHANGE_VISIBILITY;
 +};
 +
-+ // store に展開される初期値
-+ const INITIAL_STATE = {
++type Action = ChangeVisibility;
++
++/**
++ * Action creators
++ */
++export function changeVisibility() {
++  return {
++    type: HELLO_CHANGE_VISIBILITY,
++  };
++}
++
++/**
++ * Initial state
++ */
++// module 内で管理する state の型
++export type State = {
++  isVisible: boolean;
++};
++
++// store に展開される初期値
++const INITIAL_STATE = {
 +  isVisible: true,
 +};
 +
-+ /**
++/**
 + * Reducer
 + */
-+export default handleActions(
-+  {
-+    [HELLO_CHANGE_VISIBILITY]: state => ({ // HELLO_CHANGE_VISIBILITY が dispatch された時に走る reducer
-+      ...state,
-+      isVisible: !state.isVisible,
-+    }),
-+  },
-+  INITIAL_STATE,
-+);
++export default function(state: State = INITIAL_STATE, action: Action): State {
++  switch (action.type) {
++    case HELLO_CHANGE_VISIBILITY: {
++      return {
++        ...state,
++        isVisible: !state.isVisible,
++      };
++    }
++    default: {
++      return state;
++    }
++  }
++}
++
 ```
 
 >利用module
@@ -75,17 +86,16 @@ STEP1で作成したコンポーネントで使うための state を管理す�
 >handleActions: 第一引数に reducerMap 第二引数に defaultState をとり複数の [reducer](http://redux.js.org/docs/basics/Reducers.html) を作成、それらを複数の action を処理する単一の reducer にまとめてくれる
 
 ## 作成した module の reducer を親 Reducer に追加する
-/shared/redux/modules/reducer.js に 先ほど作成した hello.js をインポートして、 ページスコープのReducer(page配下)に追加します。  
-reducer は app と page にわかれており、それぞれアプリケーション全体で使われるものか、該当ページにのみ利用されるかのスコープによって使い分けます。  
+/shared/redux/modules/reducer.ts に 先ほど作成した hello.js をインポートして、 アプリスコープのReducer(app配下)に追加します。  
 
-**shared/redux/modules/reducer.js**
+**shared/redux/modules/reducer.ts**
 ```diff
 ~~~
-+ import hello, { type State as Hello } from "./hello";
++ import hello, { State as Hello } from "./hello";
 ~~~
-export type State = {
+export type RootState = {
 ~~~
-  page: {
+  app: {
 +    hello: Hello,
 ~~~  
 
@@ -123,26 +133,27 @@ Store の内容を画面に表示するには、React コンポーネントの�
 > store.dispatchを第一引数にして呼び出される関数
 > Presentational componentにpropsとして渡す store に dispatch して state を更新するための関数を返す  
 
-**src/shared/components/organisms/Hello/index.js**
+**src/shared/components/organisms/Hello/index.ts**
 ```diff
-+/* @flow */
- import React from "react";
-+import { compose } from "recompose";
+import React from "react";
++import { compose } from "redux";
 +import { connect } from "react-redux";
 +import { changeVisibility } from "../../../redux/modules/hello";
++import { RootState } from "../../../redux/modules/reducer";
 
--export default function Hello(props) {
--  return <div>Hello!</div>;
+-export default function Hello() {
+-  return <div>Hello</div>;
 -}
-+type Props = {  // props の型定義
-+  isVisible: boolean,
-+  onChangeVisibility: Function,
++type Props = {
++  // props の型定義
++  isVisible: boolean;
++  onChangeVisibility: Function;
 +};
-+
++ 
 +export default compose(
 +  connect(
-+    state => ({
-+      isVisible: state.page.hello.isVisible, // store の state の中から、指定した isVisible を props として渡す
++    (state: RootState) => ({
++      isVisible: state.app.hello.isVisible, // store の state の中から、指定した isVisible を props として渡す
 +    }),
 +    dispatch => ({
 +      onChangeVisibility: () => dispatch(changeVisibility()), // changeVisibilityを store に　dispatchする関数を返す
@@ -158,7 +169,7 @@ Store の内容を画面に表示するには、React コンポーネントの�
 +      </button>
 +    </div>
 +  );
-+});
+});
 ```
 >[recompose](https://github.com/acdlite/recompose)
 >
@@ -185,12 +196,12 @@ Hello！ の表示が消え、ボタンのラベルが「show」に変化すれ�
 まずは 先ほどの index.js から画面表示部分だけ切り出した component Hello.js を作成しましょう
 **src/shared/components/organisms/Hello/Hello.js**
 ```diff
-+/* @flow */
 +import React from "react";
 +
-+type Props = {
-+  isVisible: boolean,
-+  onChangeVisibility: Function,
++export type Props = {
++  // props の型定義
++  isVisible: boolean;
++  onChangeVisibility: Function;
 +};
 +
 +export default function Hello(props: Props) {
@@ -204,22 +215,29 @@ Hello！ の表示が消え、ボタンのラベルが「show」に変化すれ�
 +    </div>
 +  );
 +}
++
 ```
 次に index.js をデータの受け渡しやロジックに専念する Container component にしましょう。
-**src/shared/components/organisms/Hello/index.js**
+**src/shared/components/organisms/Hello/index.ts(index.tsxからリネーム)**
 ```diff
--/* @flow */
 -import React from "react";
- import { compose } from "recompose";
- import { connect } from "react-redux";
- import { changeVisibility } from "../../../redux/modules/hello";
+import { compose } from "redux";
+import { connect } from "react-redux";
+import { changeVisibility } from "../../../redux/modules/hello";
+import { RootState } from "../../../redux/modules/reducer";
++import Hello from "./Hello";
 -
 -type Props = {
--  isVisible: boolean,
--  onChangeVisibility: Function,
+-  // props の型定義
+-  isVisible: boolean;
+-  onChangeVisibility: Function;
 -};
-+import Hello from "./Hello";
-~~~
+
+export default compose(
+  connect(
+      onChangeVisibility: () => dispatch(changeVisibility()), // changeVisibilityを store に　dispatchする関数を返す
+    }),
+  ),
 -)(function Hello(props: Props) {
 -  const { isVisible, onChangeVisibility } = props;
 -  return (
