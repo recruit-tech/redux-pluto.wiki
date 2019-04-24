@@ -3,49 +3,57 @@ redux-plutoでは [agreed](https://github.com/recruit-tech/agreed) という moc
 ## agreedにAPIを定義する
 ここでは/hello に get リクエストを送ると id と text を持つ オブジェクトの配列 comments を返してくれるapiを定義します。
 
-**spec/agreed/hello/getComments.js**
+**spec/agreed/hello/getComments.ts**
 ```diff
-+module.exports = {
++import { APIDef, GET, Success200, ResponseDef, Error404 } from "agreed-typed";
++ 
++export type HelloGetAPI = APIDef<
++  GET, // HTTP Method
++  ["hello"],
++  {}, // request header
++  {}, // request query
++  undefined, // request body
++  {}, // response header
++  ResponseDef<Success200, { results: { comments: {id: string, text: string }[] } }>
++>;
++ 
++const api: HelloGetAPI = {
 +  request: {
-+    path: "/hello",
++    path: ["hello"],
 +    method: "GET",
++    body: undefined,
 +  },
 +  response: {
++    status: 200,
 +    body: {
 +      results: {
-+        // response の形式
-+        comments: [
-+          {
-+            id: "{:comments.0.id}",
-+            text: "{:comments.0.text}",
-+          },
-+          "{:comments.1-last}",
-+        ],
++          comments: [
++            {
++                id: "0001",
++                text: "Hello",
++            },
++            {
++                id: "0002",
++                text: "world",
++            }
++          ]
 +      },
-+    },
-+    values: {
-+      // response の値
-+      comments: [
-+        {
-+          id: "0001",
-+          text: "hello",
-+        },
-+        {
-+          id: "0002",
-+          text: "world",
-+        },
-+      ],
-+    },
++    }
 +  },
 +};
++ 
++module.exports = api;
 ```
 次に作成したファイルを agreed.js ファイル 内に追加し export させます。
 
-**spec/agreed/agreed.js**
+**spec/agreed/agreed.ts**
 ```diff
-   "./masters/getMenuContentsMaster.js",
-+  "./hello/getComments.js",
- ];
+  ...flatten([
+    require("./agreedsample/get"),
+    require("./uploadsample/post"),
++   require("./hello/getComponents"),
+  ]),
+);
 ```
 
 api の設定はこれだけです。
@@ -74,20 +82,24 @@ BFF → APIサーバ 間の通信は [axios](https://github.com/mzabriskie/axios
 ここでは API 通信の中間点となる[Microservice Architecture](http://microservices.io/patterns/microservices.html) の service に当たるものを作成していきます。  
 src/server/services/配下に以下の Hello.js を作成します。
 
-**src/server/services/Hello.js**
+**src/server/services/Hello.ts**
 ```diff
-+import { create as createAxios } from "axios";
++import Axios from "axios";
 +import { read } from "./utils"; // axios を使い get request を投げる util
-+
++ 
 +export default class Hello {
-+  constructor(config) {
++  name: string;
++  axios: any;
++  pathname: string;
++ 
++  constructor(config: any) {
 +    this.name = "hello"; // hello と言う名前をつける
 +    // server の設定ファイル (src/server/configs) の中から agreed 向けの axios を設定
-+    this.axios = createAxios(config.agreed.config.axios);
++    this.axios = Axios.create(config.agreed.config.axios);
 +    this.pathname = "hello";
 +  }
-+
-+  read(req, resource, params = {}, config) {
++ 
++  read(req: any, resource: any, params: any = {}, config: any) {
 +    return read(this.axios, this.name, this.pathname, params, {});
 +  }
 +}
@@ -99,7 +111,7 @@ src/server/services/配下に以下の Hello.js を作成します。
  src/server/services/index.js に以下の記述を追加し、先ほど作成した service を export させます。
  ここで取りまとめられ export された services は src/server/middlwares/apiGateway.js でFetcherに登録され、後述の redux の action 経由で呼び出されることになります。
  
-**src/server/services/index.js**
+**src/server/services/index.ts**
 ```diff
 ~~~
  export { default as HackerNews } from "./HackerNews";
@@ -110,88 +122,134 @@ src/server/services/配下に以下の Hello.js を作成します。
 ## アクションを作成する
 /src/shared/redux/modules/hello.js に　以下の アクションとreducerを追加します
 
-**src/shared/redux/modules/hello.js**
+**src/shared/redux/modules/hello.ts**
 ```diff
- /* @flow */
- import { createAction, handleActions } from "redux-actions";
 +import { steps } from "redux-effects-steps";
 +import { fetchrRead } from "redux-effects-fetchr";
-+// リクエスト送信、 成功、 失敗の Action Type を作成する util
-+import { createAsyncActionTypes } from "./utils";
+ 
+/**
+ * Action types
+ */
+const HELLO_CHANGE_VISIBILITY = "redux-pluto/hello/visibility/change"; // 表示・非表示を切り替える Action の type
++const HELLO_GET_COMMENTS_REQUEST = "redux-pluto/hello/get/comments/request";
++const HELLO_GET_COMMENTS_SUCCESS = "redux-pluto/hello/get/comments/success";
++const HELLO_GET_COMMENTS_FAIL = "redux-pluto/hello/get/comments/fail";
 
-~~~
-+// BFF の API 呼び出しの Action Typesを定義
-+const [
-+  HELLO_GET_COMMENTS_REQUEST,
-+  HELLO_GET_COMMENTS_SUCCESS,
-+  HELLO_GET_COMMENTS_FAIL,
-+] = createAsyncActionTypes(`${HELLO}/get/comments`);
-+
+type ChangeVisibility = {
+  type: typeof HELLO_CHANGE_VISIBILITY;
+};
++type CommentsRequest = {
++  type: typeof HELLO_GET_COMMENTS_REQUEST;
++  payload: {
++    resource: string;
++  };
++};
++type CommentsSuccess = {
++  type: typeof HELLO_GET_COMMENTS_SUCCESS;
++  payload: any;
+};
+type CommentsFail = {
+  type: typeof HELLO_GET_COMMENTS_FAIL;
+  error: boolean;
+};
 
+-type Action = ChangeVisibility;
++type Action =
++  | ChangeVisibility
++  | CommentsRequest
++  | CommentsSuccess
++  | CommentsFail;
+
+/**
+ * Action creators
 ~~~
-+//  BFF の API 呼び出しに用いる ActionCreater を定義
-+export const getCommentsRequest = createAction(HELLO_GET_COMMENTS_REQUEST);
-+export const getCommentsSuccess = createAction(HELLO_GET_COMMENTS_SUCCESS);
-+export const getCommentsFail = createAction(HELLO_GET_COMMENTS_FAIL);
-+
-+// component 側で呼び出す関数を定義
+
++export function getCommentsRequest(payload: {
++  resource: string;
++}): CommentsRequest {
++  return {
++    type: HELLO_GET_COMMENTS_REQUEST,
++    payload,
++  };
++}
+ 
++export function getCommentsSuccess(res: any) {
++  return {
++    type: HELLO_GET_COMMENTS_SUCCESS,
++    payload: res,
++  };
++}
++ 
++export function getCommentsFail() {
++  return {
++    type: HELLO_GET_COMMENTS_FAIL,
++    error: true,
++  };
++}
++ 
 +export function getComments() {
 +  return steps(
 +    getCommentsRequest({ resource: "hello" }),
-+    ({ payload }) => fetchrRead(payload), // 先程作成した name が hello の service 内の read メソッドを呼び出す
++    ({ payload }) => fetchrRead(payload),
 +    [getCommentsSuccess, getCommentsFail],
 +  );
 +}
-+
- /**
-  * Initial state
-  */
+ 
+/**
+ * Initial state
+ */
+// module 内で管理する state の型
+export type State = {
+  isVisible: boolean;
++ comments: { id: string; text: string }[];
++ loading: boolean;
++ loaded: boolean;
++ error: boolean;
+};
 
- export type State = {
-   isVisible: boolean,
-+  comments: Array<{ id: string, text: string }>,
-+  loading: boolean,
-+  loaded: boolean,
- };
-
- const INITIAL_STATE = {
-   isVisible: true,
-+  comments: [], // INITIAL_STATE に comments を追加
-+  loading: false,
-+  loaded: false,
- };
+// store に展開される初期値
+const INITIAL_STATE = {
+  isVisible: true,
++ comments: [],
++ loading: true,
++ loaded: false,
++ error: false,
+};
 
 ~~~
-+    [HELLO_GET_COMMENTS_REQUEST]: state => ({
-+      ...state,
-+      loading: true,
-+      loaded: false,
-+    }),
-+    // request が成功した際には、受け取った comments を state に追加する
-+    [HELLO_GET_COMMENTS_SUCCESS]: (state, action) => {
-+      const {
-+        payload: {
-+          data: { comments },
-+        },
-+      } = action;
-+      return {
++   case HELLO_GET_COMMENTS_REQUEST: {
++     return {
 +        ...state,
-+        comments,
-+        loading: false,
-+        loaded: true,
-+      };
-+    },
-+    // request が失敗した際には、受け取った error を state に追加する
-+    [HELLO_GET_COMMENTS_FAIL]: (state, action) => {
-+      const { error } = action;
-+      return {
-+        ...state,
-+        error,
-+        loading: false,
-+        loaded: false,
-+      };
-+    },
-~~~
++        loading: true,
++       loaded: false,
++       error: false,
++     };
++   }
++   case HELLO_GET_COMMENTS_SUCCESS: {
++     const {
++       payload: {
++         data: { comments },
++       },
++     } = action;
++     return {
++       ...state,
++       comments,
++       loading: true,
++       loaded: false,
++     };
++   }
++   case HELLO_GET_COMMENTS_FAIL: {
++     const { error } = action;
++     return {
++       ...state,
++       error,
++       loading: true,
++       loaded: false,
++     };
++   }
+    default: {
+      return state;
+    }
 ```
 
 >利用module  
@@ -205,28 +263,35 @@ src/server/services/配下に以下の Hello.js を作成します。
 ## コンポーネントにアクションを設定する
 コンポーネントを以下のように書き換えて、 get Text ボタンを押すと redux のアクションが発火するようにします。
 
-**src/shared/components/organisms/Hello/index.js**
+**src/shared/components/organisms/Hello/index.ts**
 ```diff
+~~~
+import { compose } from "redux";
+import { connect } from "react-redux";
 -import { changeVisibility } from "../../../redux/modules/hello";
 +import { changeVisibility, getComments } from "../../../redux/modules/hello";
- import Hello from "./Hello";
+import { RootState } from "../../../redux/modules/reducer";
+import Hello from "./Hello";
 
- export default compose(
-   connect(
-     state => ({
-       isVisible: state.page.hello.isVisible,
-+      comments: state.page.hello.comments,
-     }),
-     dispatch => ({
-       onChangeVisibility: () => dispatch(changeVisibility()),
-+      onClickGetComments: () => dispatch(getComments()),
+~~~
+  connect(
+    (state: RootState) => ({
+      isVisible: state.app.hello.isVisible, // store の state の中から、指定した isVisible を props として渡す
++     comments: state.app.hello.comments,
+    }),
+    dispatch => ({
+      onChangeVisibility: () => dispatch(changeVisibility()), // changeVisibilityを store に　dispatchする関数を返す
++     onClickGetComments: () => dispatch(getComments() as any),
+    }),
+  ),
+)(Hello);
 ```
 
-**src/shared/components/organisms/Hello/Hello.js**
+**src/shared/components/organisms/Hello/Hello.tsx**
 ```diff
  type Props = {
    isVisible: boolean,
-+  comments: Array<{ id: string, text: string }>,
++  comments: { id: string, text: string }[],
    onChangeVisibility: Function,
 +  onClickGetComments: Function,
  };
@@ -266,41 +331,47 @@ src/server/services/配下に以下の Hello.js を作成します。
 >props と Redux の store オブジェクトを引数に取り、  
 >データ呼び出しが完了したら Fulfilled する Promise オブジェクトを返す  
 
-**src/shared/components/organisms/Hello/index.js**
+**src/shared/components/organisms/Hello/index.ts**
 ```diff
-+import { asyncLoader } from 'redux-async-loader'; // redux-asynch-roder から　asyncLoader　をインポート 
- import { changeVisibility, getComments } from "../../../redux/modules/hello";
- import Hello from "./Hello";
+~~~
+import { compose } from "redux";
+import { connect } from "react-redux";
++import { asyncLoader } from "redux-async-loader"; // redux-asynch-roder から　asyncLoader　をインポート
+import { changeVisibility, getComments } from "../../../redux/modules/hello";
+import { RootState } from "../../../redux/modules/reducer";
+import Hello from "./Hello";
 
- export default compose(
-+  asyncLoader((props, store) => store.dispatch(getComments())),
-   connect(
-     state => ({
-       isVisible: state.page.hello.isVisible,
-+      comments: state.page.hello.comments,
-     }),
-     dispatch => ({
-       onChangeVisibility: () => dispatch(changeVisibility()),
--      onClickGetComments: () => dispatch(getComments()),
+export default compose(
++ asyncLoader((props, store) => store.dispatch(getComments())),
+  connect(
+    (state: RootState) => ({
+      isVisible: state.app.hello.isVisible, // store の state の中から、指定した isVisible を props として渡す
+~~~
+    }),
+    dispatch => ({
+      onChangeVisibility: () => dispatch(changeVisibility()), // changeVisibilityを store に　dispatchする関数を返す
+-     onClickGetComments: () => dispatch(getComments() as any),
+    }),
+  ),
+)(Hello);
 ```
 
-**src/shared/components/organisms/Hello/Hello.js**
+**src/shared/components/organisms/Hello/Hello.tsx**
 ```diff
-
-   onChangeVisibility: Function,
--  onClickGetComments: Function,
- };
-
- export default function Hello(props: Props) {
--  const { isVisible, onChangeVisibility, comments, onClickGetComments } = props;
-+  const { isVisible, onChangeVisibility, comments } = props;
 ~~~
-
--      comments.map(comment => <div key={comment.id}>{comment.text}</div>)}
--      <button type="button" onClick={() => onClickGetComments()}>
--        get comments
--      </button>
-       <button type="button" onClick={() => onChangeVisibility()}>
+export default function Hello(props: Props) {
+- const { isVisible, onChangeVisibility, comments, onClickGetComments } = props;
++ const { isVisible, onChangeVisibility, comments } = props;
+  return (
+    <div>
+      {isVisible &&
+        comments.map(comment => <div key={comment.id}>{comment.text}</div>)}
+-     <button type="button" onClick={() => onClickGetComments()}>
+-       get comments
+-     </button>
+      <button type="button" onClick={() => onChangeVisibility()}>
+        {isVisible ? "hide" : "show"}
+      </button
 ```
 
 ## 動作確認
