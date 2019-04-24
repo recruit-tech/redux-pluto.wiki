@@ -7,50 +7,71 @@ redux-pluto では入力フォームの制御やバリデーションに [redux-
 ## agreed に post リクエスト用のAPIを用意
 path が '/hello' method が post のAPIを追加しましょう。
 
-**spec/agreed/hello/postComment.js**
+**spec/agreed/hello/postComment.ts**
 ```diff
-+module.exports = {
++import { APIDef, POST, Success201, ResponseDef } from "agreed-typed";
++
++export type PostCommentAPI = APIDef<
++  POST,
++  ["hello"],
++  {}, // header
++  {}, // query
++  { text: string }, // request body
++  {}, // response header
++  ResponseDef<Success201, { text: string }>
++>;
++
++const api: PostCommentAPI = {
 +  request: {
-+    path: "/hello",
++    path: ["hello"],
 +    method: "POST",
 +    body: {
-+      text: "{:text}", // request body 内の text 
++      text: "{:text}",
 +    },
 +    values: {
 +      text: "hello",
 +    },
 +  },
 +  response: {
++    status: 201,
 +    body: {
-+      results: {
-+        id: "{randomString:id}", // random な id
-+        text: "{:text}", // request で送られてきた text
-+      },
-+    },
++      id: "0003",
++      text: "hello",
++    }
 +  },
 +};
++
++module.exports = api;
 ```
 
-次に定義したファイルを agreed.js ファイルに追加し、export させます。
+次に定義したファイルを agreed.ts ファイルに追加し、export させます。
   
-**spec/agreed/agreed.js**
+**spec/agreed/agreed.ts**
 ```diff
-   "./hello/getComments.js",
-+  "./hello/postComment.js",
- ];
+   ...flatten([
+     require("./agreedsample/get"),
+     require("./uploadsample/post"),
+     require("./hello/getComponents"),
++    require("./hello/postComment"),
+   ]),
+ );
 ```
 
 # BFFの service に送信用の処理を追加
 ```diff
--import { read } from "./utils";
-+import { read, create } from "./utils";
-
 ~~~
-   read(req, resource, params = {}, config) {
+ import Axios from "axios";
+-import { read } from "./utils"; // axios を使い get request を投げる util
++import { read, create } from "./utils"; // axios を使い get request を投げる util
+
+ export default class Hello {
+   name: string;
+~~~
+   read(req: any, resource: any, params: any = {}, config: any) {
      return read(this.axios, this.name, this.pathname, params, {});
    }
-+  // create method を追加
-+  create(req, resource, params, body, config) {
++
++  create(req: any, resource: any, params: any, body?: any, config?: any) {
 +    return create(this.axios, this.name, this.pathname, body, params, {});
 +  }
  }
@@ -61,57 +82,129 @@ path が '/hello' method が post のAPIを追加しましょう。
 step4 と同様に リクエストを飛ばす処理を作成するので、  
 リクエスト送信・成功・失敗それぞれの Action type, ActionCreater, Reducer を作成します。 
 
-**src/shared/redux/modules/hello.js**
+**src/shared/redux/modules/hello.ts**
 ```diff
+~~~
+ import { steps } from "redux-effects-steps";
 -import { fetchrRead } from "redux-effects-fetchr";
 +import { fetchrRead, fetchrCreate } from "redux-effects-fetchr";
+
+ /**
+  * Action types
 ~~~
-+// comment 送信用のAction type 定義
-+const [
-+  HELLO_POST_COMMENT_REQUEST,
-+  HELLO_POST_COMMENT_SUCCESS,
-+  HELLO_POST_COMMENT_FAIL,
-+] = createAsyncActionTypes(`${HELLO}/post/comments`);
+ const HELLO_GET_COMMENTS_REQUEST = "redux-pluto/hello/get/comments/request";
+ const HELLO_GET_COMMENTS_SUCCESS = "redux-pluto/hello/get/comments/success";
+ const HELLO_GET_COMMENTS_FAIL = "redux-pluto/hello/get/comments/fail";
++const HELLO_POST_COMMENT_REQUEST = "redux-pluto/hello/post/comments/request";
++const HELLO_POST_COMMENT_SUCCESS = "redux-pluto/hello/post/comments/success";
++const HELLO_POST_COMMENT_FAIL = "redux-pluto/hello/post/comments/fail";
+
+ type ChangeVisibility = {
+   type: typeof HELLO_CHANGE_VISIBILITY;
+~~~
+   type: typeof HELLO_GET_COMMENTS_FAIL;
+   error: boolean;
+ };
+-
++type PostCommentRequest = {
++  type: typeof HELLO_POST_COMMENT_REQUEST;
++  payload: {
++    resource: string;
++    body: {
++      text: string;
++    };
++  };
++};
++type PostCommentSuccess = {
++  type: typeof HELLO_POST_COMMENT_SUCCESS;
++  payload: {
++    data: {
++      id: string;
++      text: string;
++    };
++  };
++};
++type PostCommentFail = {
++  type: typeof HELLO_POST_COMMENT_FAIL;
++  error: boolean;
++};
+ type Action =
+   | ChangeVisibility
+   | CommentsRequest
+   | CommentsSuccess
+-  | CommentsFail;
++  | CommentsFail
++  | PostCommentRequest
++  | PostCommentSuccess
++  | PostCommentFail;
+
+ /**
+  * Action creators
+~~~
+   );
+ }
+
++export function postCommentRequest(payload: {
++  resource: string;
++  body: { text: string };
++}): PostCommentRequest {
++  return {
++    type: HELLO_POST_COMMENT_REQUEST,
++    payload,
++  };
++}
 +
-+// comment 送信用のActionCreater 定義
-+export const postCommentRequest = createAction(HELLO_POST_COMMENT_REQUEST);
-+export const postCommentSuccess = createAction(HELLO_POST_COMMENT_SUCCESS);
-+export const postCommentFail = createAction(HELLO_POST_COMMENT_FAIL);
++export function postCommentSuccess(payload: {
++  data: { id: string; text: string };
++}): PostCommentSuccess {
++  return {
++    type: HELLO_POST_COMMENT_SUCCESS,
++    payload,
++  };
++}
 +
-+export function postComment(body: { text: string }) { // formから送信された値を body として受け取る
++export function postCommentFail(): PostCommentFail {
++  return {
++    type: HELLO_POST_COMMENT_FAIL,
++    error: true,
++  };
++}
++
++export function postComment(body: { text: string }) {
 +  return steps(
 +    postCommentRequest({ resource: "hello", body }),
-+    ({ payload }) => fetchrCreate(payload), // name が hello の service の create メソッドを呼び出す
++    ({ payload }) => fetchrCreate(payload),
 +    [postCommentSuccess, postCommentFail],
 +  );
 +}
++
+ /**
+  * Initial state
+  */
 ~~~
-
-export default handleActions(
-~~~
-
-+    [HELLO_POST_COMMENT_REQUEST]: state => ({
-+      ...state,
-+      loading: true,
-+      loaded: false,
-+    }),
-+    [HELLO_POST_COMMENT_SUCCESS]: (state, action) => {
+         loaded: false,
+       };
+     }
++    case HELLO_POST_COMMENT_REQUEST: {
++      return {
++        ...state,
++        loading: true,
++        loaded: false,
++        error: false,
++      };
++    }
++    case HELLO_POST_COMMENT_SUCCESS: {
 +      const {
-+        payload: {
-+          data: {
-+            results: { id, text },
-+          },
-+        },
-+      } = action;
-+      // リクエスト成功時には comments 配列に、response されたコメントを追加する。
++        data: { id, text },
++      } = action.payload;
 +      return {
 +        ...state,
 +        comments: [...state.comments, { id, text }],
 +        loading: false,
 +        loaded: true,
 +      };
-+    },
-+    [HELLO_POST_COMMENT_FAIL]: (state, action) => {
++    }
++    case HELLO_POST_COMMENT_FAIL: {
 +      const { error } = action;
 +      return {
 +        ...state,
@@ -119,7 +212,10 @@ export default handleActions(
 +        loading: false,
 +        loaded: false,
 +      };
-+    },
++    }
+     default: {
+       return state;
+     }
 ```
 
 # フォームの作成
@@ -127,32 +223,37 @@ reducer の準備が整ったので、次は画面上で値を入力するフォ
 
 ## component に reduxForm を追加する
 
-**organisms/Hello/index.js**
+**organisms/Hello/index.ts**
 ```diff
- import { asyncLoader } from "redux-async-loader";
- import { changeVisibility, getComments } from "../../../redux/modules/hello";
+~~~
+ import { compose } from "redux";
+ import { connect } from "react-redux";
+ import { asyncLoader } from "redux-async-loader"; // redux-asynch-roder から　asyncLoader　をインポート
 +import { reduxForm } from "redux-form";
+ import { changeVisibility, getComments } from "../../../redux/modules/hello";
+ import { RootState } from "../../../redux/modules/reducer";
  import Hello from "./Hello";
-
- export default compose(
- ~~~
- 
-       onChangeVisibility: () => dispatch(changeVisibility()),
+~~~
+       onChangeVisibility: () => dispatch(changeVisibility()), // changeVisibilityを store に　dispatchする関数を返す
      }),
    ),
 +  reduxForm({
-+    form: "hello", // reduxForm に 'hello' という名前をつけて HOC 追加する
++    form: "hello",
 +  }),
  )(Hello);
 ```
 
-**organisms/Hello/Hello.js**
+**organisms/Hello/Hello.tsx**
 ```diff
- /* @flow */
+~~~
  import React from "react";
 +import { Field } from "redux-form";
-~~~
 
+ export type Props = {
+   // props の型定義
+~~~
+       <button type="button" onClick={() => onChangeVisibility()}>
+         {isVisible ? "hide" : "show"}
        </button>
 +      <div>
 +        <Field name="text" component="input" type="text" />
@@ -177,20 +278,26 @@ Container component
 reduxForm 内に handleSubmit が発火した際に form の値を Store に dispatch するonSubmit(values, dispatch)関数を定義します。  
 第１引数の values には form 内に定義した field の values オブジェクトが入ります。  
 
-**organisms/Hello/index.js**
+**organisms/Hello/index.ts**
 ```diff
- import { asyncLoader } from "redux-async-loader";
+~~~
+ import { connect } from "react-redux";
+ import { asyncLoader } from "redux-async-loader"; // redux-asynch-roder から　asyncLoader　をインポート
+ import { reduxForm } from "redux-form";
 -import { changeVisibility, getComments } from "../../../redux/modules/hello";
 +import {
 +  changeVisibility,
 +  getComments,
-+  postComment, // postComment をインポート
++  postComment,
 +} from "../../../redux/modules/hello";
-~~~
+ import { RootState } from "../../../redux/modules/reducer";
+ import Hello from "./Hello";
 
+~~~
+   ),
    reduxForm({
      form: "hello",
-+    onSubmit(values, dispatch) {
++    onSubmit(values: { text: string }, dispatch: any) {
 +      dispatch(postComment(values));
 +    },
    }),
@@ -203,19 +310,17 @@ form と submit 用の button を追加します。
 **organisms/Hello/Hello.js**
 ```diff
 ~~~
-
-type Props = {
-   isVisible: boolean,
-   comments: Array<{ id: string, text: string }>,
-   onChangeVisibility: Function,
-+  handleSubmit: Function,
  };
 
  export default function Hello(props: Props) {
 -  const { isVisible, onChangeVisibility, comments } = props;
 +  const { isVisible, onChangeVisibility, comments, handleSubmit } = props;
+   return (
+     <div>
+       {isVisible &&
 ~~~
-
+       <button type="button" onClick={() => onChangeVisibility()}>
+         {isVisible ? "hide" : "show"}
        </button>
 -      <div>
 -        <Field name="text" component="input" type="text" />
