@@ -204,7 +204,7 @@ export type State = {
 + comments: { id: string; text: string }[];
 + loading: boolean;
 + loaded: boolean;
-+ error: boolean;
++ error?: boolean;
 };
 
 // store に展開される初期値
@@ -213,7 +213,6 @@ const INITIAL_STATE = {
 + comments: [],
 + loading: true,
 + loaded: false,
-+ error: false,
 };
 
 ~~~
@@ -222,7 +221,6 @@ const INITIAL_STATE = {
 +        ...state,
 +        loading: true,
 +       loaded: false,
-+       error: false,
 +     };
 +   }
 +   case HELLO_GET_COMMENTS_SUCCESS: {
@@ -234,8 +232,8 @@ const INITIAL_STATE = {
 +     return {
 +       ...state,
 +       comments,
-+       loading: true,
-+       loaded: false,
++       loading: false,
++       loaded: true,
 +     };
 +   }
 +   case HELLO_GET_COMMENTS_FAIL: {
@@ -243,7 +241,7 @@ const INITIAL_STATE = {
 +     return {
 +       ...state,
 +       error,
-+       loading: true,
++       loading: false,
 +       loaded: false,
 +     };
 +   }
