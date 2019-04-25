@@ -51,7 +51,7 @@ path が '/hello' method が post のAPIを追加しましょう。
    ...flatten([
      require("./agreedsample/get"),
      require("./uploadsample/post"),
-     require("./hello/getComponents"),
+     require("./hello/getComments"),
 +    require("./hello/postComment"),
    ]),
  );
@@ -190,7 +190,6 @@ step4 と同様に リクエストを飛ばす処理を作成するので、
 +        ...state,
 +        loading: true,
 +        loaded: false,
-+        error: false,
 +      };
 +    }
 +    case HELLO_POST_COMMENT_SUCCESS: {
