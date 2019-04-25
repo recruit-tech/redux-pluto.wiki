@@ -9,38 +9,32 @@ Service のテストでは、API 呼び出しが想定通りに行われてい�
 テストファイルは src/server/services/\_\_test__ 配下に作成していきます。  
 
 ### service メソッドのテスト作成
-**src/server/services/\_\_test__/Hello.read.test.js**
+**src/server/services/\_\_test__/Hello.read.test.ts**
 ```diff
-+import assert from "power-assert";
++import * as assert from "power-assert";
 +import configs from "../../configs";
 +import Hello from "../Hello";
 +
-+// モックの値が入っている agreed の ファイルをrequireする
-+const getComments = require("../../../../spec/agreed/hello/getComments.js");
++const getComments = require("../../../../spec/agreed/hello/getComments");
 +
-+test("Hello: read success", () => {
++test("Hello: read success", async () => {
 +  const hello = new Hello(configs);
-+  hello.read().then(result => {
-+    // Hello service の read によるリクエストの結果と agreed の値を assertion する
-+    assert.deepEqual(result, getComments.response.values);
-+  });
++  const result = await (hello.read as any)({}, {}, {});
++  assert.deepEqual(result, getComments.response.body.results);
 +});
 ```
-**src/server/services/\_\_test__/Hello.create.test.js**
+**src/server/services/\_\_test__/Hello.create.test.ts**
 ```diff
-+import assert from "power-assert";
++import * as assert from "power-assert";
 +import configs from "../../configs";
 +import Hello from "../Hello";
 +
-+test("Hello: create success", () => {
++test("Hello: create success", async () => {
 +  const hello = new Hello(configs);
-+  const body = { text: "test" };
-+  hello.create("", "", "", body).then(result => {
-+    // レスポンス結果に id が含まれているか確認
-+    assert.ok(result.results.id);
-+    // 送信したテキストがそのまま返却されているか確認
-+    assert.equal(result.results.text, body.text);
-+  });
++  const body = { text: "hello" };
++  const result = await hello.create({}, {}, {}, body, {});
++  assert.ok(result.id);
++  assert.equal(result.text, body.text);
 +});
 ```
 
@@ -54,12 +48,16 @@ Service のテストでは、API 呼び出しが想定通りに行われてい�
 以下のコマンドを実行すると *jest.config.js* 内の testMatch にマッチする全てのテストが実行されます。
 
 ```
-$ npm run test
+$ npm test
 ```
 
 以下のようにテストが　success すれば成功です！
 ```
-Tests:        70 passed, 70 total
+Test Suites: 1 skipped, 24 passed, 24 of 25 total
+Tests:       1 skipped, 38 passed, 39 total
+Snapshots:   1 passed, 1 total
+Time:        34.196s
+Ran all test suites.
 ```
 
 # Reducerテスト
@@ -80,16 +78,17 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 
 **src/shared/redux/\_\_tests__/hello.getComments.test.js**
 ```diff
-+import Fetchr from "fetchr"; // Fetcher の インポート
-+import assert from "power-assert";
++import * as Fetchr from "fetchr"; // Fetcher の インポート
++import * as assert from "power-assert";
++import { FetchrStatic } from "./types";
 +import { getComments, INITIAL_STATE } from "../modules/hello";
 +import { createStore } from "./lib/storeUtils"; // store 作成のための util
 +
-+let needFailure = null; // リクエストを失敗させるかどうかのフラグ
++let needFailure: any = null; // リクエストを失敗させるかどうかのフラグ
 +
 +const comments = [{ id: "0001", text: "hello" }]; // API からの レスポンスデータ
 +
-+Fetchr.registerService({
++(Fetchr as FetchrStatic).registerService({
 +  // reducer の中では Fetcher を利用して api 呼び出しを行っているため、Fetcher の登録を行う
 +  name: "hello",
 +  read(req, resource, params, config, cb) {
@@ -102,10 +101,12 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 +test("hello: getComments success", async () => {
 +  // リクエスト成功時のテスト
 +  const store = createStore({ cookie: {} });
-+  assert.deepEqual(store.getState().page.hello, INITIAL_STATE); // 初期状態であることを確認
++  assert.deepEqual(store.getState().app.hello, INITIAL_STATE); // 初期状態であることを確認
++
 +  await store.dispatch(getComments());
++
 +  // getComments を dispatch
-+  assert.deepEqual(store.getState().page.hello, {
++  assert.deepEqual(store.getState().app.hello, {
 +    // state が 想定どうりに更新されているか確認
 +    comments,
 +    isVisible: true,
@@ -117,11 +118,11 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 +test("hello: getComments failure", async done => {
 +  needFailure = true; // リクエスト失敗フラグを立てる
 +  const store = createStore({ cookie: {} });
-+  assert.deepEqual(store.getState().page.hello, INITIAL_STATE);
++  assert.deepEqual(store.getState().app.hello, INITIAL_STATE);
 +  try {
 +    await store.dispatch(getComments());
 +  } catch (_e) {
-+    assert.deepEqual(store.getState().page.hello, {
++    assert.deepEqual(store.getState().app.hello, {
 +      comments: [],
 +      isVisible: true,
 +      error: true,
@@ -135,30 +136,31 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 
 **src/shared/redux/\_\_tests__/hello.postComment.test.js**
 ```diff
-+import Fetchr from "fetchr";
-+import assert from "power-assert";
++import * as Fetchr from "fetchr";
++import * as assert from "power-assert";
++import { FetchrStatic } from "./types";
 +import { postComment, INITIAL_STATE } from "../modules/hello"; // ｐｏｓｔComment と INITIAL_STATE をインポート
 +import { createStore } from "./lib/storeUtils";
 +
-+let needFailure = null;
++let needFailure: any = null;
 +
-+Fetchr.registerService({
++(Fetchr as FetchrStatic).registerService({
 +  name: "hello",
 +  create(req, resource, params, body, config, cb) {
 +    return needFailure
 +      ? cb(new Error("failure"))
 +      : // リクエスト成功時には送られてきたテキストに id を採番したオブジェクトを返す
-+        cb(needFailure, { results: { id: "0001", text: body.text } });
++        cb(needFailure, { id: "0001", text: body.text });
 +  },
 +});
 +
 +test("hello: postComment success", async () => {
 +  const store = createStore({ cookie: {} });
 +
-+  assert.deepEqual(store.getState().page.hello, INITIAL_STATE);
-+  const body = { text: "test" };
++  assert.deepEqual(store.getState().app.hello, INITIAL_STATE);
++  const body = { text: "hello" };
 +  await store.dispatch(postComment(body));
-+  assert.deepEqual(store.getState().page.hello, {
++  assert.deepEqual(store.getState().app.hello, {
 +    comments: [{ id: "0001", text: body.text }],
 +    isVisible: true,
 +    loaded: true,
@@ -169,11 +171,12 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 +test("hello: postComments failure", async done => {
 +  needFailure = true;
 +  const store = createStore({ cookie: {} });
-+  assert.deepEqual(store.getState().page.hello, INITIAL_STATE);
++  assert.deepEqual(store.getState().app.hello, INITIAL_STATE);
++  const body = { text: "hello" };
 +  try {
-+    await store.dispatch(postComment());
++    await store.dispatch(postComment(body));
 +  } catch (_e) {
-+    assert.deepEqual(store.getState().page.hello, {
++    assert.deepEqual(store.getState().app.hello, {
 +      comments: [],
 +      isVisible: true,
 +      error: true,
@@ -187,24 +190,38 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 
 次に、src/shared/redux/modules/\_\_test__ 配下に module に閉じたテストを作成していきます。
 
+**src/shared/redux/modules/__tests__/hello.test.ts**
 ```diff
-+import assert from "power-assert";
++import * as assert from "power-assert";
 +import Immutable from "seamless-immutable";
 +import reducer, { changeVisibility } from "../hello"; // reducer と テストしたい関数（changeVisibility） をインポート
 +
 +test("State: changeVisibility", done => {
-+  const changeVisibilityAction = changeVisibility("test");
++  const changeVisibilityAction = changeVisibility();
 +  const INITIAL_STATE = Immutable({
 +    // INITIAL_STATE を イミュータブルなオブジェクトとして設定
 +    isVisible: false,
++    comments: [],
++    loading: true,
++    loaded: false,
 +  });
-+  let state = reducer(INITIAL_STATE, changeVisibilityAction);
++  let state = reducer(INITIAL_STATE as any, changeVisibilityAction as any);
 +  // 設定した初期値に対して changeVisibilityAction を発火
-+  assert.deepEqual(state, { isVisible: true });
++  assert.deepEqual(state, {
++    isVisible: true,
++    comments: [],
++    loading: true,
++    loaded: false,
++  });
 +
 +  // isVisible が true の状態でもう一度　changeVisibilityAction を発火
-+  state = reducer(state, changeVisibilityAction);
-+  assert.deepEqual(state, { isVisible: false });
++  state = reducer(state, changeVisibilityAction as any);
++  assert.deepEqual(state, {
++    isVisible: false,
++    comments: [],
++    loading: true,
++    loaded: false,
++  });
 +  done();
 +});
 ```
@@ -212,12 +229,16 @@ Redux 配下には \_\_test__ フォルダが 「src/shared/redux/\_\_test__」�
 # テストを実行する
 コンソールで以下のコマンドを実行し、再度テストを走らせてみましょう。
 ```
-$ npm run test
+$ npm test
 ```
 
 以下のようにテストが　success すれば成功です！
 ```
-Tests:        75 passed, 75 total
+Test Suites: 1 skipped, 27 passed, 27 of 28 total
+Tests:       1 skipped, 43 passed, 44 total
+Snapshots:   1 passed, 1 total
+Time:        38.994s
+Ran all test suites.
 ```
 
 [このSTEPのソースコード](https://github.com/hiro-ueda/redux-pluto/commit/c30408e43feaf97aee7a1097d4635ade1aba548f)
