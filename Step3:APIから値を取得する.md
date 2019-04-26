@@ -51,7 +51,7 @@ redux-plutoでは [agreed](https://github.com/recruit-tech/agreed) という moc
   ...flatten([
     require("./agreedsample/get"),
     require("./uploadsample/post"),
-+   require("./hello/getComponents"),
++   require("./hello/getComments"),
   ]),
 );
 ```
